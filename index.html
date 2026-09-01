@@ -33,7 +33,13 @@
 
             <input id="exerciseName" type="text" placeholder="Ex: Prancha">
 
-            <input id="exerciseTime" type="number" placeholder="Segundos">
+            <select id="exerciseType" aria-label="Tipo do exercício">
+                <option value="time">Tempo de execução</option>
+                <option value="repetitions">Número de repetições</option>
+            </select>
+
+            <input id="exerciseValue" type="number" min="1" inputmode="numeric" placeholder="Segundos"
+                aria-label="Segundos">
 
             <button id="addBtn">
                 +

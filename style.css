@@ -85,7 +85,8 @@ h1 {
     margin-bottom: 18px;
 }
 
-.inputArea input {
+.inputArea input,
+.inputArea select {
 
     padding: 18px;
 
@@ -100,12 +101,20 @@ h1 {
     color: white;
 }
 
+.inputArea select {
+
+    appearance: none;
+
+    cursor: pointer;
+}
+
 .inputArea input::placeholder {
 
     color: #8f8f8f;
 }
 
-.inputArea input:focus {
+.inputArea input:focus,
+.inputArea select:focus {
 
     outline: none;
 
@@ -638,4 +647,11 @@ button:disabled {
 
         width: 72px;
     }
+}
+
+.timer.repetitions {
+
+    font-size: 30px;
+
+    letter-spacing: 0;
 }
