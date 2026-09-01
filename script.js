@@ -42,6 +42,11 @@ const addBtn =
         "addBtn"
     );
 
+const cancelEditBtn =
+    document.getElementById(
+        "cancelEditBtn"
+    );
+
 const resetBtn =
     document.getElementById(
         "resetBtn"
@@ -61,6 +66,8 @@ const listElement =
     document.getElementById(
         "list"
     );
+
+let editingExercise = null;
 
 /* =========================
    FORM VISIBILITY
@@ -412,6 +419,134 @@ function completeRepetitionExercise(
     updateDOM();
 }
 
+function resetExerciseForm() {
+
+    editingExercise = null;
+
+    groupName.value = "";
+
+    exerciseName.value = "";
+
+    exerciseType.value = "time";
+
+    exerciseValue.value = "";
+
+    exerciseValue.placeholder = "Segundos";
+
+    exerciseValue.setAttribute(
+        "aria-label",
+        "Segundos"
+    );
+
+    addBtn.textContent = "+";
+
+    cancelEditBtn.hidden = true;
+}
+
+function startEditingExercise(
+    groupIndex,
+    exerciseIndex
+) {
+
+    const exercise =
+        groups[groupIndex]
+            .exercises[exerciseIndex];
+
+    if (exercise.running || exercise.paused) return;
+
+    editingExercise = {
+        groupIndex,
+        exerciseIndex
+    };
+
+    groupName.value =
+        groups[groupIndex].name;
+
+    exerciseName.value =
+        exercise.name;
+
+    exerciseType.value =
+        exercise.type;
+
+    exerciseValue.value =
+        exercise.type === "repetitions"
+            ? exercise.targetRepetitions
+            : exercise.seconds;
+
+    exerciseType.dispatchEvent(
+        new Event("change")
+    );
+
+    addBtn.textContent = "Salvar";
+
+    cancelEditBtn.hidden = false;
+
+    if (!formVisible) {
+
+        formVisible = true;
+
+        updateFormVisibility();
+    }
+
+    formArea.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+
+    exerciseName.focus();
+}
+
+function updateExercise(
+    groupNameValue,
+    name,
+    type,
+    value
+) {
+
+    const { groupIndex, exerciseIndex } =
+        editingExercise;
+
+    const originalGroup = groups[groupIndex];
+
+    const exercise =
+        originalGroup.exercises[exerciseIndex];
+
+    Object.assign(exercise, {
+        name,
+        type,
+        seconds: type === "time" ? value : 0,
+        targetRepetitions:
+            type === "repetitions" ? value : null,
+        remaining: type === "time" ? value : 0,
+        done: false,
+        running: false,
+        paused: false,
+        interval: null
+    });
+
+    if (originalGroup.name !== groupNameValue) {
+
+        originalGroup.exercises.splice(
+            exerciseIndex,
+            1
+        );
+
+        if (originalGroup.exercises.length === 0) {
+
+            groups.splice(groupIndex, 1);
+        }
+
+        getOrCreateGroup(groupNameValue)
+            .exercises.push(exercise);
+    }
+
+    saveExercises();
+
+    resetExerciseForm();
+
+    updateDOM();
+}
+
 /* =========================
    EXCLUIR
 ========================= */
@@ -420,6 +555,11 @@ function deleteExercise(
     groupIndex,
     exerciseIndex
 ) {
+
+    if (editingExercise) {
+
+        resetExerciseForm();
+    }
 
     const exercise =
         groups[groupIndex]
@@ -1182,6 +1322,38 @@ function updateDOM() {
                         playBtn
                     );
 
+                    const editBtn =
+                        document.createElement(
+                            "button"
+                        );
+
+                    editBtn.classList.add(
+                        "editBtn"
+                    );
+
+                    editBtn.textContent = "✎";
+
+                    editBtn.setAttribute(
+                        "aria-label",
+                        "Editar exercício"
+                    );
+
+                    editBtn.disabled =
+                        exercise.running ||
+                        exercise.paused;
+
+                    editBtn.addEventListener(
+                        "click",
+                        () => startEditingExercise(
+                            groupIndex,
+                            exerciseIndex
+                        )
+                    );
+
+                    actions.appendChild(
+                        editBtn
+                    );
+
                     actions.appendChild(
                         deleteBtn
                     );
@@ -1252,18 +1424,26 @@ addBtn.addEventListener(
 
         ) return;
 
-        addExercise(
-            group,
-            name,
-            exerciseType.value,
-            value
-        );
+        if (editingExercise) {
 
-        groupName.value = "";
+            updateExercise(
+                group,
+                name,
+                exerciseType.value,
+                value
+            );
 
-        exerciseName.value = "";
+        } else {
 
-        exerciseValue.value = "";
+            addExercise(
+                group,
+                name,
+                exerciseType.value,
+                value
+            );
+
+            resetExerciseForm();
+        }
     });
 
 /* =========================
@@ -1304,6 +1484,11 @@ exerciseType.addEventListener(
             exerciseValue.placeholder
         );
     });
+
+cancelEditBtn.addEventListener(
+    "click",
+    resetExerciseForm
+);
 
 /* =========================
    RESET

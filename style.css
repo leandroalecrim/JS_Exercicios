@@ -130,8 +130,10 @@ h1 {
 
 #addBtn,
 .playBtn,
+.editBtn,
 .deleteBtn,
-.resetBtn {
+.resetBtn,
+#cancelEditBtn {
 
     min-height: 60px;
 }
@@ -488,6 +490,7 @@ h1 {
 }
 
 .playBtn,
+.editBtn,
 .deleteBtn,
 .resetBtn {
 
@@ -524,6 +527,15 @@ h1 {
     font-size: 18px;
 }
 
+.editBtn {
+
+    width: 72px;
+
+    background: #6d5bd0;
+
+    font-size: 22px;
+}
+
 .resetBtn {
 
     width: 100%;
@@ -540,8 +552,10 @@ h1 {
 ========================= */
 
 .playBtn:active,
+.editBtn:active,
 .deleteBtn:active,
 #addBtn:active,
+#cancelEditBtn:active,
 .resetBtn:active {
 
     transform: scale(0.96);
@@ -647,6 +661,28 @@ button:disabled {
 
         width: 72px;
     }
+
+    .editBtn {
+
+        width: 72px;
+    }
+}
+
+#cancelEditBtn {
+
+    width: 100%;
+
+    border: 2px solid #666;
+
+    border-radius: 14px;
+
+    background: transparent;
+
+    color: #ddd;
+
+    font-size: 18px;
+
+    cursor: pointer;
 }
 
 .timer.repetitions {
