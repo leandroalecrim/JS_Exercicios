@@ -233,33 +233,8 @@ h1 {
     font-weight: bold;
 }
 
-.groupStars {
-
-    margin-top: 10px;
-
-    font-size: 18px;
-
-    letter-spacing: 4px;
-
-    color: #ffd54f;
-
-    overflow-x: auto;
-
-    white-space: nowrap;
-
-    display: flex;
-
-    justify-content: center;
-
-    align-items: center;
-
-    text-align: center;
-
-    padding: 8px 12px;
-
-    background: rgba(255, 213, 79, 0.08);
-
-    border-radius: 12px;
+.groupTitle .goalProgress {
+    margin-top: 12px;
 }
 
 /* =========================
@@ -332,6 +307,8 @@ h1 {
 
 .info {
 
+    min-width: 0;
+
     flex: 1;
 
     display: flex;
@@ -364,61 +341,52 @@ h1 {
 }
 
 /* =========================
-   ESTRELAS
+   META DIÁRIA
 ========================= */
 
-.repeatBadge {
-
-    display: flex;
-
-    align-items: center;
-
-    justify-content: center;
-
+.goalProgress {
     width: 100%;
-
-    min-height: 44px;
-
-    padding: 8px 12px;
-
-    border-radius: 14px;
-
-    background: #2a2a2a;
-
-    border: 2px solid #444;
-
-    font-size: 20px;
-
-    letter-spacing: 4px;
-
-    text-align: center;
-
-    white-space: nowrap;
-
-    overflow-x: auto;
-
-    transition:
-        all 0.3s ease;
+    color: #f5f5f5;
+    letter-spacing: 0;
 }
 
-.repeatBadge.active {
-
-    background: #3a2b00;
-
-    border-color: #ffcc33;
-
-    box-shadow:
-        0 0 12px rgba(255, 204, 51, 0.35);
+.goalSummary {
+    font-size: 16px;
+    line-height: 1.5;
+    margin-bottom: 6px;
+    overflow-wrap: anywhere;
 }
 
-.box.done .repeatBadge.active {
+.goalProgress progress {
+    display: block;
+    width: 100%;
+    height: 16px;
+    appearance: none;
+    border: none;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #444;
+    accent-color: #1ed760;
+}
 
-    background: #4a3600;
+.goalProgress progress::-webkit-progress-bar {
+    background: #444;
+    border-radius: 8px;
+}
 
-    border-color: #ffd54f;
+.goalProgress progress::-webkit-progress-value {
+    background: #1ed760;
+    border-radius: 8px;
+}
 
-    box-shadow:
-        0 0 12px rgba(255, 213, 79, 0.4);
+.goalProgress progress::-moz-progress-bar {
+    background: #1ed760;
+    border-radius: 8px;
+}
+
+#dailyGoalHelp {
+    color: #b0b0b0;
+    font-size: 14px;
 }
 
 /* =========================

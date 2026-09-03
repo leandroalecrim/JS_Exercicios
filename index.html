@@ -41,6 +41,11 @@
             <input id="exerciseValue" type="number" min="1" inputmode="numeric" placeholder="Segundos"
                 aria-label="Segundos">
 
+            <label for="exerciseDailyGoal">Meta diária (séries)</label>
+            <input id="exerciseDailyGoal" type="number" min="1" step="1" value="1" required
+                inputmode="numeric" aria-describedby="dailyGoalHelp">
+            <small id="dailyGoalHelp">Cada execução concluída conta como uma série.</small>
+
             <button id="addBtn">
                 +
             </button>

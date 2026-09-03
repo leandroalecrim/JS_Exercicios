@@ -69,6 +69,15 @@ const listElement =
 
 let editingExercise = null;
 
+const exerciseDailyGoal =
+    document.getElementById("exerciseDailyGoal");
+
+function getDailyGoal(exercise) {
+    return Number.isSafeInteger(exercise.dailyGoal) && exercise.dailyGoal > 0
+        ? exercise.dailyGoal
+        : 1;
+}
+
 /* =========================
    FORM VISIBILITY
 ========================= */
@@ -206,6 +215,12 @@ function loadExercises() {
 ========================= */
 
 function checkNewDay() {
+
+    groups.forEach(group => {
+        group.exercises.forEach(exercise => {
+            exercise.dailyGoal = getDailyGoal(exercise);
+        });
+    });
 
     const savedDate =
         localStorage.getItem(
@@ -354,7 +369,8 @@ function addExercise(
     groupNameValue,
     name,
     type,
-    value
+    value,
+    dailyGoal
 ) {
 
     const group =
@@ -363,6 +379,8 @@ function addExercise(
         );
 
     group.exercises.push({
+
+        dailyGoal,
 
         name,
 
@@ -431,6 +449,8 @@ function resetExerciseForm() {
 
     exerciseValue.value = "";
 
+    exerciseDailyGoal.value = "1";
+
     exerciseValue.placeholder = "Segundos";
 
     exerciseValue.setAttribute(
@@ -464,6 +484,9 @@ function startEditingExercise(
 
     exerciseName.value =
         exercise.name;
+
+    exerciseDailyGoal.value =
+        getDailyGoal(exercise);
 
     exerciseType.value =
         exercise.type;
@@ -500,7 +523,8 @@ function updateExercise(
     groupNameValue,
     name,
     type,
-    value
+    value,
+    dailyGoal
 ) {
 
     const { groupIndex, exerciseIndex } =
@@ -512,6 +536,7 @@ function updateExercise(
         originalGroup.exercises[exerciseIndex];
 
     Object.assign(exercise, {
+        dailyGoal,
         name,
         type,
         seconds: type === "time" ? value : 0,
@@ -923,6 +948,27 @@ function resumeTimer(
    RENDER
 ========================= */
 
+function createGoalProgress(completed, goal, label) {
+    const percentage = Math.min(100, Math.floor(completed / goal * 100));
+    const wrapper = document.createElement("div");
+    wrapper.classList.add("goalProgress");
+
+    const summary = document.createElement("div");
+    summary.classList.add("goalSummary");
+    summary.textContent = `${completed}/${goal} • ${percentage}%`;
+
+    const bar = document.createElement("progress");
+    bar.max = goal;
+    bar.value = Math.min(completed, goal);
+    bar.setAttribute("aria-label", label);
+    bar.setAttribute("aria-valuetext", `${completed} de ${goal} séries — ${percentage}%`);
+    bar.textContent = `${percentage}%`;
+
+    wrapper.appendChild(summary);
+    wrapper.appendChild(bar);
+    return wrapper;
+}
+
 function updateDOM() {
 
     listElement.innerHTML =
@@ -956,38 +1002,23 @@ function updateDOM() {
                 "groupTitle"
             );
 
-            const totalStars =
-                group.exercises.reduce(
-                    (total, exercise) =>
-                        total + (
-                            exercise.repeats || 0
-                        ),
-                    0
-                );
-
-            const stars =
-                totalStars > 0
-                    ? "⭐".repeat(
-                        Math.min(
-                            totalStars,
-                            20
-                        )
-                    )
-                    : "☆";
-
-            groupTitle.innerHTML = `
-
-    <div class="groupHeader">
-        ${group.collapsed
-                    ? "▶"
-                    : "▼"} ${group.name}
-    </div>
-
-    <div class="groupStars">
-        ${stars}
-    </div>
-
-`;
+            const totalGoal = group.exercises.reduce(
+                (total, exercise) => total + getDailyGoal(exercise), 0
+            );
+            // Séries extras não compensam a meta de outro exercício.
+            const completedGoal = group.exercises.reduce(
+                (total, exercise) => total + Math.min(
+                    exercise.repeats || 0, getDailyGoal(exercise)
+                ), 0
+            );
+            const groupHeader = document.createElement("div");
+            groupHeader.classList.add("groupHeader");
+            groupHeader.textContent =
+                `${group.collapsed ? "▶" : "▼"} ${group.name}`;
+            groupTitle.appendChild(groupHeader);
+            groupTitle.appendChild(createGoalProgress(
+                completedGoal, totalGoal, "Meta diária do grupo"
+            ));
 
             groupTitle
                 .addEventListener(
@@ -1088,37 +1119,6 @@ function updateDOM() {
                     title.textContent =
                         exercise.name;
 
-                    /* ESTRELAS */
-
-                    const repeatBadge =
-                        document.createElement(
-                            "div"
-                        );
-
-                    repeatBadge.classList.add(
-                        "repeatBadge"
-                    );
-
-                    const stars =
-                        "⭐".repeat(
-                            Math.min(
-                                exercise.repeats,
-                                20
-                            )
-                        );
-
-                    repeatBadge.textContent =
-                        stars || "☆";
-
-                    repeatBadge.classList.toggle(
-                        "active",
-                        exercise.repeats > 0
-                    );
-
-                    title.appendChild(
-                        repeatBadge
-                    );
-
                     /* TIMER */
 
                     const timer =
@@ -1158,6 +1158,12 @@ function updateDOM() {
                     info.appendChild(
                         title
                     );
+
+                    info.appendChild(createGoalProgress(
+                        exercise.repeats || 0,
+                        getDailyGoal(exercise),
+                        "Meta diária"
+                    ));
 
                     info.appendChild(
                         timer
@@ -1412,6 +1418,10 @@ addBtn.addEventListener(
                 10
             );
 
+        const dailyGoal = Number(exerciseDailyGoal.value);
+        if (!exerciseDailyGoal.reportValidity()) return;
+        if (!Number.isSafeInteger(dailyGoal) || dailyGoal <= 0) return;
+
         if (
 
             !group ||
@@ -1430,7 +1440,8 @@ addBtn.addEventListener(
                 group,
                 name,
                 exerciseType.value,
-                value
+                value,
+                dailyGoal
             );
 
         } else {
@@ -1439,7 +1450,8 @@ addBtn.addEventListener(
                 group,
                 name,
                 exerciseType.value,
-                value
+                value,
+                dailyGoal
             );
 
             resetExerciseForm();
@@ -1453,7 +1465,8 @@ addBtn.addEventListener(
 [
     groupName,
     exerciseName,
-    exerciseValue
+    exerciseValue,
+    exerciseDailyGoal
 ].forEach(input => {
 
     input.addEventListener(
