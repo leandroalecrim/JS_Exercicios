@@ -1,0 +1,7 @@
+{
+  "name": "js-exercicios",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

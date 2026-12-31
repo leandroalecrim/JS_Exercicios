@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const path = require("node:path");
 const vm = require("node:vm");
 const test = require("node:test");
 
@@ -32,6 +33,8 @@ function setup(data = [], date = new Date().toLocaleDateString("pt-BR")) {
         ["exercise_control_date", date]
     ]);
     let tick;
+    let expire;
+    const clock = { now: 1000 };
     const context = vm.createContext({
         document: {
             getElementById: id => elements[id] ??= new Element(),
@@ -44,11 +47,19 @@ function setup(data = [], date = new Date().toLocaleDateString("pt-BR")) {
         Event: class { constructor(type) { this.type = type; } },
         setInterval: callback => { tick = callback; return 1; },
         clearInterval() {},
+        setTimeout: callback => { expire = callback; return 2; },
+        clearTimeout() {},
+        Date: Object.assign(function () { return new Date(); }, { now: () => clock.now }),
         navigator: {}
     });
     const run = code => vm.runInContext(code, context);
-    run(fs.readFileSync(require("node:path").join(__dirname, "../script.js"), "utf8"));
-    return { run, elements, storage, tick: () => tick() };
+    // Carrega os mesmos scripts do index.html, na mesma ordem.
+    const root = path.join(__dirname, "..");
+    const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+    for (const [, src] of html.matchAll(/<script src="([^"]+)"/g)) {
+        run(fs.readFileSync(path.join(root, src), "utf8"));
+    }
+    return { run, elements, storage, tick: () => tick(), expire: () => expire(), clock };
 }
 
 test("cadastro, conclusão, edição e persistência da meta", () => {
@@ -110,4 +121,63 @@ test("formulário rejeita metas inválidas e salva meta válida", () => {
     elements.addBtn.listeners.click();
     assert.equal(run("groups[0].exercises[0].dailyGoal"), 3);
     assert.equal(elements.exerciseDailyGoal.value, "1");
+});
+
+test("reset exige segundo toque, ignora toque duplo e expira", () => {
+    const { run, elements, expire, clock } = setup();
+    const tap = () => elements.resetBtn.listeners.click();
+    const repeats = () => run("groups[0].exercises[0].repeats");
+    run('addExercise("Treino", "Flexão", "repetitions", 10, 2); completeRepetitionExercise(0, 0)');
+    tap();
+    clock.now += 200;
+    tap();
+    assert.equal(repeats(), 1);
+    expire();
+    clock.now += 5000;
+    tap();
+    assert.equal(repeats(), 1);
+    clock.now += 1000;
+    tap();
+    assert.equal(repeats(), 0);
+    assert.equal(elements.resetBtn.textContent, "Resetar treino do dia");
+});
+
+test("reordena grupos, salva a ordem e preserva a edição aberta", () => {
+    const { run, storage } = setup();
+    run('["A", "B", "C"].forEach(g => addExercise(g, "Ex " + g, "repetitions", 10, 1))');
+    const order = () => run('groups.map(g => g.name).join("")');
+    run("startEditingExercise(2, 0); moveGroup(2, -1)");
+    assert.equal(order(), "ACB");
+    assert.equal(JSON.parse(storage.get("exercise_control"))[1].name, "C");
+    run('updateExercise("C", "Editado", "repetitions", 12, 1)');
+    assert.equal(run("groups[1].exercises[0].name"), "Editado");
+    run("moveGroup(0, -1); moveGroup(2, 1)");
+    assert.equal(order(), "ACB");
+    run("listElement.children[0].children[0].children[2].children[1].listeners.click()");
+    assert.equal(order(), "CAB");
+});
+
+test("cadastro: tipo, ajuste por botões, grupos existentes e erro visível", () => {
+    const { run, elements } = setup();
+    const tap = id => elements[id].listeners.click();
+    elements.exerciseDailyGoal.value = "1";
+    tap("addBtn");
+    assert.equal(elements.formError.textContent, "Dê um nome ao exercício.");
+    elements.exerciseName.value = "Agachamento";
+    elements.groupName.value = "Pernas";
+    tap("typeRepsBtn");
+    assert.equal(elements.exerciseValueLabel.textContent, "Repetições");
+    tap("valueUpBtn");
+    tap("valueUpBtn");
+    tap("goalUpBtn");
+    tap("addBtn");
+    const saved = run("groups[0].exercises[0]");
+    assert.deepEqual([saved.type, saved.targetRepetitions, saved.dailyGoal], ["repetitions", 2, 2]);
+    assert.equal(elements.groupName.value, "Pernas");
+    assert.equal(elements.exerciseType.value, "time");
+    tap("valueUpBtn");
+    assert.equal(elements.exerciseValue.value, "5");
+    elements.groupName.value = "";
+    elements.groupChips.children[0].listeners.click();
+    assert.equal(elements.groupName.value, "Pernas");
 });
