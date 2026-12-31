@@ -229,3 +229,28 @@ test("virada do dia com o app aberto zera as séries e mantém o que está em ex
     assert.equal(run("groups[0].exercises[1].done"), false);
     assert.equal(run("groups[0].exercises[0].running"), true);
 });
+
+test("excluir exige segundo toque, ignora toque duplo e expira", () => {
+    const { run, expire, clock } = setup();
+    run('["A", "B"].forEach(n => addExercise("Core", n, "repetitions", 10, 1))');
+    const tap = index => run(`deleteButtons.get(groups[0].exercises[${index}]).listeners.click()`);
+    const names = () => run('groups.flatMap(g => g.exercises.map(e => e.name)).join("")');
+    const label = index => run(`deleteButtons.get(groups[0].exercises[${index}]).textContent`);
+    tap(0);
+    assert.equal(label(0), "Excluir?");
+    clock.now += 200;
+    tap(0);
+    assert.equal(names(), "AB");
+    expire();
+    assert.equal(label(0), "✕");
+    tap(0);
+    clock.now += 1000;
+    tap(1);
+    assert.equal(label(0), "✕");
+    assert.equal(names(), "AB");
+    clock.now += 1000;
+    run("updateDOM()");
+    assert.equal(label(1), "Excluir?");
+    tap(1);
+    assert.equal(names(), "A");
+});

@@ -65,9 +65,76 @@ function updateTimerText(exercise) {
     }
 }
 
+/* Excluir: o primeiro toque no ✕ só pede confirmação,
+   que expira sozinha em 4 segundos. */
+
+const deleteButtons = new Map();
+
+let pendingDelete = null;
+
+function updateDeleteButton(exercise) {
+
+    const button = deleteButtons.get(exercise);
+
+    if (!button) return;
+
+    const confirming = pendingDelete?.exercise === exercise;
+
+    button.textContent = confirming ? "Excluir?" : "✕";
+    button.classList.toggle("confirming", confirming);
+    button.setAttribute(
+        "aria-label",
+        `${confirming ? "Confirmar exclusão de" : "Excluir"} ${exercise.name}`
+    );
+}
+
+function cancelPendingDelete() {
+
+    if (!pendingDelete) return;
+
+    const { exercise, timeout } = pendingDelete;
+
+    clearTimeout(timeout);
+
+    pendingDelete = null;
+
+    updateDeleteButton(exercise);
+}
+
+function handleDeleteClick(groupIndex, exerciseIndex) {
+
+    const exercise = groups[groupIndex].exercises[exerciseIndex];
+
+    if (exercise.running || exercise.paused) return;
+
+    if (pendingDelete?.exercise !== exercise) {
+
+        cancelPendingDelete();
+
+        pendingDelete = {
+            exercise,
+            since: Date.now(),
+            timeout: setTimeout(cancelPendingDelete, 4000)
+        };
+
+        updateDeleteButton(exercise);
+
+        return;
+    }
+
+    /* toque duplo acidental não confirma */
+    if (Date.now() - pendingDelete.since < 600) return;
+
+    cancelPendingDelete();
+
+    deleteExercise(groupIndex, exerciseIndex);
+}
+
 function updateDOM() {
 
     timerElements.clear();
+
+    deleteButtons.clear();
 
     renderGroupChips();
 
@@ -399,8 +466,9 @@ function updateDOM() {
                         "deleteBtn"
                     );
 
-                    deleteBtn.textContent =
-                        "✕";
+                    deleteButtons.set(exercise, deleteBtn);
+
+                    updateDeleteButton(exercise);
 
                     if (
 
@@ -417,21 +485,11 @@ function updateDOM() {
                     deleteBtn
                         .addEventListener(
                             "click",
-                            () => {
-
-                                if (
-
-                                    exercise.running ||
-
-                                    exercise.paused
-
-                                ) return;
-
-                                deleteExercise(
-                                    groupIndex,
-                                    exerciseIndex
-                                );
-                            });
+                            () => handleDeleteClick(
+                                groupIndex,
+                                exerciseIndex
+                            )
+                        );
 
                     actions.appendChild(
                         playBtn
