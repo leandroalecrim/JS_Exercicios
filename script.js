@@ -211,9 +211,27 @@ resetBtn.addEventListener(
     handleResetClick
 );
 
+/* ao voltar para o app: acerta os cronômetros e confere o dia */
+
+document.addEventListener(
+    "visibilitychange",
+    () => {
+
+        if (document.hidden) return;
+
+        tickRunningTimers();
+
+        refreshDay();
+    }
+);
+
+setInterval(refreshDay, 30000);
+
 loadExercises();
 
 checkNewDay();
+
+restoreTimers();
 
 updateFormVisibility();
 

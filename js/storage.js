@@ -128,7 +128,10 @@ function loadExercises() {
     }
 }
 
-function checkNewDay() {
+/* keepRunning: na virada do dia com o app aberto,
+   o exercício em execução termina normalmente. */
+
+function checkNewDay(keepRunning = false) {
 
     groups.forEach(group => {
         group.exercises.forEach(exercise => {
@@ -150,6 +153,13 @@ function checkNewDay() {
 
             group.exercises.forEach(
                 exercise => {
+
+                    if (keepRunning && exercise.running) {
+
+                        exercise.repeats = 0;
+
+                        return;
+                    }
 
                     exercise.done =
                         false;
@@ -201,4 +211,15 @@ function checkNewDay() {
     });
 
     saveExercises();
+}
+
+function refreshDay() {
+
+    if (
+        localStorage.getItem(DATE_KEY) === getToday()
+    ) return;
+
+    checkNewDay(true);
+
+    updateDOM();
 }

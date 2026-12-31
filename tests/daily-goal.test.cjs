@@ -26,7 +26,7 @@ class Element {
     }
 }
 
-function setup(data = [], date = new Date().toLocaleDateString("pt-BR")) {
+function setup(data = [], date = new Date().toLocaleDateString("pt-BR"), now = 1000) {
     const elements = {};
     const storage = new Map([
         ["exercise_control", JSON.stringify(data)],
@@ -34,18 +34,19 @@ function setup(data = [], date = new Date().toLocaleDateString("pt-BR")) {
     ]);
     let tick;
     let expire;
-    const clock = { now: 1000 };
+    const clock = { now };
     const context = vm.createContext({
         document: {
             getElementById: id => elements[id] ??= new Element(),
-            createElement: () => new Element()
+            createElement: () => new Element(),
+            addEventListener() {}
         },
         localStorage: {
             getItem: key => storage.get(key) ?? null,
             setItem: (key, value) => storage.set(key, String(value))
         },
         Event: class { constructor(type) { this.type = type; } },
-        setInterval: callback => { tick = callback; return 1; },
+        setInterval: (callback, delay) => { if (delay === 1000) tick = callback; return 1; },
         clearInterval() {},
         setTimeout: callback => { expire = callback; return 2; },
         clearTimeout() {},
@@ -81,9 +82,10 @@ test("cadastro, conclusão, edição e persistência da meta", () => {
 });
 
 test("cronômetro e limite de 100%, sem compensação entre exercícios", () => {
-    const { run, tick } = setup();
+    const { run, tick, clock } = setup();
     run('addExercise("Treino", "Prancha", "time", 1, 2)');
     run("playFinishSound = () => {}; startTimer(0, 0)");
+    clock.now += 1000;
     tick();
     assert.equal(run("groups[0].exercises[0].repeats"), 1);
     run('addExercise("Treino", "Flexão", "repetitions", 10, 2)');
@@ -180,4 +182,50 @@ test("cadastro: tipo, ajuste por botões, grupos existentes e erro visível", ()
     elements.groupName.value = "";
     elements.groupChips.children[0].listeners.click();
     assert.equal(elements.groupName.value, "Pernas");
+});
+
+test("cronômetro segue o relógio e é retomado ao recarregar", () => {
+    const today = new Date().toLocaleDateString("pt-BR");
+    const { run, storage, tick, clock } = setup();
+    run('addExercise("Core", "Prancha", "time", 45, 3); playFinishSound = () => {}; startTimer(0, 0)');
+    clock.now += 20000;
+    tick();
+    assert.equal(run("groups[0].exercises[0].remaining"), 25);
+    const saved = () => JSON.parse(storage.get("exercise_control"));
+    const during = setup(saved(), today, clock.now + 5000);
+    assert.equal(during.run("groups[0].exercises[0].remaining"), 20);
+    assert.equal(during.run("groups[0].exercises[0].running"), true);
+    during.run("pauseTimer(0, 0)");
+    assert.equal(during.run("groups[0].exercises[0].paused"), true);
+    during.clock.now += 60000;
+    during.run("resumeTimer(0, 0)");
+    assert.equal(during.run("groups[0].exercises[0].remaining"), 20);
+    const after = setup(saved(), today, clock.now + 60000);
+    assert.equal(after.run("groups[0].exercises[0].done"), true);
+    assert.equal(after.run("groups[0].exercises[0].repeats"), 1);
+    const old = saved();
+    delete old[0].exercises[0].endsAt;
+    assert.equal(setup(old, today).run("groups[0].exercises[0].paused"), true);
+});
+
+test("o tick troca só o texto do cronômetro, sem refazer a lista", () => {
+    const { run, tick, clock } = setup();
+    run('addExercise("Core", "Prancha", "time", 45, 3); startTimer(0, 0)');
+    const before = run("listElement.children[0]");
+    clock.now += 1000;
+    tick();
+    assert.equal(run("listElement.children[0]"), before);
+    assert.equal(run("timerElements.get(groups[0].exercises[0]).textContent"), "00:44");
+});
+
+test("virada do dia com o app aberto zera as séries e mantém o que está em execução", () => {
+    const { run, storage } = setup();
+    run('addExercise("Core", "Prancha", "time", 45, 3); addExercise("Core", "Abdominal", "repetitions", 20, 3)');
+    run("groups[0].exercises[0].repeats = 2; completeRepetitionExercise(0, 1); startTimer(0, 0); refreshDay()");
+    assert.equal(run("groups[0].exercises[1].repeats"), 1);
+    storage.set("exercise_control_date", "ontem");
+    run("refreshDay()");
+    assert.equal(run('groups[0].exercises.map(e => e.repeats).join()'), "0,0");
+    assert.equal(run("groups[0].exercises[1].done"), false);
+    assert.equal(run("groups[0].exercises[0].running"), true);
 });

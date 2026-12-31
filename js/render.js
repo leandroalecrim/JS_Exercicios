@@ -51,7 +51,23 @@ function createGroupMoveButtons(group, groupIndex) {
     return wrapper;
 }
 
+/* cronômetros na tela, para atualizar só o texto a cada segundo:
+   refazer a lista inteira engolia o toque em andamento */
+const timerElements = new Map();
+
+function updateTimerText(exercise) {
+
+    const element = timerElements.get(exercise);
+
+    if (element) {
+
+        element.textContent = formatTime(exercise.remaining);
+    }
+}
+
 function updateDOM() {
+
+    timerElements.clear();
 
     renderGroupChips();
 
@@ -244,6 +260,8 @@ function updateDOM() {
                             formatTime(
                                 exercise.remaining
                             );
+
+                        timerElements.set(exercise, timer);
                     }
 
                     info.appendChild(

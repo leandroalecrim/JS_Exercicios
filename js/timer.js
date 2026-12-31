@@ -68,59 +68,109 @@ function playFinishSound() {
     );
 }
 
-function runTimer(exercise) {
+function finishTimer(exercise) {
 
-    exercise.running =
-        true;
+    clearInterval(exercise.interval);
 
-    exercise.paused =
-        false;
+    exercise.interval = null;
+    exercise.endsAt = null;
+    exercise.running = false;
+    exercise.done = true;
+    exercise.remaining = 0;
+    exercise.repeats++;
+}
 
-    exercise.interval =
-        setInterval(() => {
+/* O tempo restante vem do horário de término, e não da contagem
+   de ticks: o navegador atrasa os ticks com a tela bloqueada. */
 
-            exercise.remaining--;
+function tickTimer(exercise) {
 
-            if (
-                exercise.remaining <= 0
-            ) {
+    if (!exercise.running) return;
 
-                clearInterval(
-                    exercise.interval
-                );
+    exercise.remaining = Math.max(
+        0,
+        Math.ceil((exercise.endsAt - Date.now()) / 1000)
+    );
 
-                exercise.running =
-                    false;
+    if (exercise.remaining > 0) {
 
-                exercise.done =
-                    true;
+        saveExercises();
 
-                exercise.remaining =
-                    0;
+        updateTimerText(exercise);
 
-                exercise.repeats++;
+        return;
+    }
 
-                playFinishSound();
+    finishTimer(exercise);
 
-                if (
-                    navigator.vibrate
-                ) {
-
-                    navigator.vibrate([
-                        200,
-                        100,
-                        200
-                    ]);
-                }
-            }
-
-            saveExercises();
-
-            updateDOM();
-
-        }, 1000);
+    saveExercises();
 
     updateDOM();
+
+    playFinishSound();
+
+    if (navigator.vibrate) {
+
+        navigator.vibrate([200, 100, 200]);
+    }
+}
+
+function runTimer(exercise) {
+
+    exercise.running = true;
+    exercise.paused = false;
+    exercise.endsAt = Date.now() + exercise.remaining * 1000;
+
+    exercise.interval =
+        setInterval(() => tickTimer(exercise), 1000);
+
+    saveExercises();
+
+    updateDOM();
+}
+
+function tickRunningTimers() {
+
+    groups.forEach(group =>
+        group.exercises.forEach(tickTimer)
+    );
+}
+
+/* Ao abrir a página, retoma o que estava em execução. */
+
+function restoreTimers() {
+
+    groups.forEach(group => {
+
+        group.exercises.forEach(exercise => {
+
+            /* identificador da página anterior, já sem efeito */
+            exercise.interval = null;
+
+            if (!exercise.running) return;
+
+            if (!exercise.endsAt) {
+
+                /* salvo por uma versão anterior, sem horário de término */
+                exercise.running = false;
+                exercise.paused = true;
+
+            } else if (exercise.endsAt <= Date.now()) {
+
+                finishTimer(exercise);
+
+            } else {
+
+                exercise.remaining =
+                    Math.ceil((exercise.endsAt - Date.now()) / 1000);
+
+                exercise.interval =
+                    setInterval(() => tickTimer(exercise), 1000);
+            }
+        });
+    });
+
+    saveExercises();
 }
 
 function startTimer(
@@ -156,6 +206,9 @@ function pauseTimer(
         exerciseIndex
         ];
 
+    /* atualiza o restante e conclui, se o tempo já acabou */
+    tickTimer(exercise);
+
     if (
         !exercise.running
     ) return;
@@ -163,6 +216,8 @@ function pauseTimer(
     clearInterval(
         exercise.interval
     );
+
+    exercise.endsAt = null;
 
     exercise.running =
         false;
